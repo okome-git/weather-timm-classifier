@@ -1,0 +1,44 @@
+# Default config (YOLOv11-like augment policy via timm)
+seed: 42
+
+data:
+  root: data
+  train_dir: train
+  val_dir: val
+  test_dir: test
+  make_val_split_if_missing: true
+  val_split_ratio: 0.2
+  num_workers: 2
+
+model:
+  name: convnext_tiny
+  num_classes: auto
+  pretrained: true
+  img_size: 224
+
+train:
+  epochs: 20
+  batch_size: 32
+  lr: 0.0005
+  weight_decay: 0.05
+  label_smoothing: 0.0
+  amp: true
+  device: auto
+  output_dir: outputs
+  save_best_metric: macro_f1
+
+augment:
+  auto_augment: "rand-m9-mstd0.5-inc1"
+  random_erasing_prob: 0.4
+  random_erasing_mode: "pixel"
+  random_erasing_count: 1
+  crop_scale_min: 0.5
+  crop_scale_max: 1.0
+
+eval:
+  batch_size: 64
+  tta: false
+
+predict:
+  topk: 3
+  unknown_threshold: 0.0
