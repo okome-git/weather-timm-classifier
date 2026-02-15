@@ -1,6 +1,7 @@
 import os
+import torch
 from typing import Dict, Any
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader, Subset, WeightedRandomSampler
 from torchvision.datasets import ImageFolder
 from sklearn.model_selection import train_test_split
 
@@ -59,10 +60,22 @@ def load_datasets(data_cfg: Dict[str, Any], train_tf, val_tf):
     val_ds = Subset(train_for_val, va_idx)
     return train_ds, val_ds, train_full.classes
 
-def make_loaders(train_ds, val_ds, cfg: Dict[str, Any]):
+def make_loaders(train_ds, val_ds, cfg):
     nw = int(cfg["data"].get("num_workers", 2))
     train_bs = int(cfg["train"].get("batch_size", 32))
     eval_bs = int(cfg.get("eval", {}).get("batch_size", 64))
-    train_loader = DataLoader(train_ds, batch_size=train_bs, shuffle=True, num_workers=nw, pin_memory=True)
+
+    # --- weighted sampler (handles Subset and ImageFolder) ---
+    if hasattr(train_ds, "dataset"):  # Subset
+        targets = [train_ds.dataset.targets[i] for i in train_ds.indices]
+    else:
+        targets = train_ds.targets
+
+    class_count = torch.bincount(torch.tensor(targets))
+    class_weight = 1.0 / torch.clamp(class_count.float(), min=1)
+    sample_weight = class_weight[torch.tensor(targets)]
+    sampler = WeightedRandomSampler(sample_weight, num_samples=len(sample_weight), replacement=True)
+
+    train_loader = DataLoader(train_ds, batch_size=train_bs, sampler=sampler, num_workers=nw, pin_memory=True)
     val_loader = DataLoader(val_ds, batch_size=eval_bs, shuffle=False, num_workers=nw, pin_memory=True)
     return train_loader, val_loader
